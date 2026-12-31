@@ -7,7 +7,7 @@ A mouse helper, a camera patch and a key-hint builder that make the game play li
 | The camera patch overlaps Fritchii's own patches: Fritchii then skips its "High refresh fixes", and both write to the same memory (water ripples) | The patch sits in two free gaps and uses free memory |
 | Bow, slingshot and hookshot cannot be aimed with the mouse | While the right mouse button is held, the helper turns mouse movement into the right stick |
 | No acceleration | Optional: slow hand = precise, fast hand = turns further |
-| Speed changes need a restart | One mouse button changes it while you play |
+| Speed changes need a restart | A key or mouse button changes it while you play, with an on-screen message |
 
 **Game version:** main build `E0F3CCFAF50065AE…` (2.0.0). Checked against the Fritchii 6.5 source. No game files are included, and you need your own copy of the game.
 
@@ -23,8 +23,11 @@ A mouse helper, a camera patch and a key-hint builder that make the game play li
 
 ## While playing
 
-- **Forward side button, tap:** next of 7 camera speeds (higher beep = faster, after 7 comes 1).
-- **Forward side button, hold:** acceleration on (high beep) or off (low beep). Off is exactly 1:1.
+Remap the two DPI buttons behind the wheel to **F13** and **F14** in your mouse software (for other keys, put decimal virtual-key codes under `[keys]` as `speed=` and `acceleration=` in `ZeldaMouse.ini`).
+
+- **F13:** next of 7 camera speeds (after 7 comes 1).
+- **F14:** acceleration on or off. Off is exactly 1:1.
+- Every change shows a short message near the top of the picture. It also tells you when the mouse camera is ready, and when an analog keyboard is still in its typing profile.
 - Alt+Tab gives the normal mouse back. Windows' own mouse settings are never saved over and come back when the game loses focus.
 
 Settings are kept in `ZeldaMouse.ini`; what the helper sees goes to `ZeldaMouse-log.txt`.
@@ -35,12 +38,12 @@ Settings are kept in `ZeldaMouse.ini`; what the helper sees goes to `ZeldaMouse-
 |---|---|---|
 | Shift **and** F | A | dash, roll / talk, confirm |
 | Space | X | jump |
-| C | B | put away, back |
 | Left / right click | Y / ZR | attack / use item, aim |
 | Back side button (hold) | ZL | target, shield |
+| Forward side button | B | put away, back |
 | Q / E | L / R | quick select |
 | 1 2 3 4 | D-pad up, left, right, down | accessory, ocarina, Navi, boots |
-| Tab / M | + / − | menu / map |
+| Tab / C | + / − | menu / map |
 
 A on two keys needs a keyboard or tool that can send one controller button from two keys.
 

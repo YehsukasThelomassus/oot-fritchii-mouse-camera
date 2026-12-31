@@ -52,6 +52,9 @@ static BOOL mc_is_emulator(DWORD pid) {
 /* The emulator shows the game's name in its window title ("Ocarina", or "オカリナ" in Japanese). */
 static BOOL mc_title_is_game(HWND h) {
     wchar_t title[512];
+    static wchar_t only[64]; static int read;             /* tests set ZM_TEST_TITLE to work beside a running game */
+    if (!read) { read = 1; GetEnvironmentVariableW(L"ZM_TEST_TITLE", only, 64); }
+    if (only[0]) return GetWindowTextW(h, title, 512) && wcsstr(title, only);
     return GetWindowTextW(h, title, 512) && (wcsstr(title, L"Ocarina") || wcsstr(title, L"\x30AA\x30AB\x30EA\x30CA"));
 }
 

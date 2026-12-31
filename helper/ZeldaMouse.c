@@ -1,9 +1,10 @@
 /* ZeldaMouse: mouse helper for the 1:1 camera. Pointer capture comes from mouse_capture.h (exgde/oot-lichii-keyboard-mouse, MIT).
    Added here: acceleration, aiming while the right button is held (a local "network controller" right stick, only
-   127.0.0.1), hiding the pointer (Ctrl+F9) at the first controller input, and live control on one mouse button
-   (the FORWARD side button; BACK is left to the game)
-     tap   next camera speed (1..7, beeps get higher; after 7 comes 1)
-     hold  acceleration on (long high beep) / off (long low beep)
+   127.0.0.1), hiding the pointer (Ctrl+F9) at the first controller input, an on-screen message for every change, and
+   live control on two keys, meant for the two DPI buttons behind the wheel (remap them in the mouse software;
+   other keys: [keys] speed= and acceleration= in ZeldaMouse.ini, as decimal Windows virtual-key codes):
+     F13   next camera speed (1..7, after 7 comes 1)
+     F14   acceleration on / off
    ZeldaMouse.exe --resident   stays running      ZeldaMouse.exe <program>   starts that program, then the same */
 #define WIN32_LEAN_AND_MEAN
 #include <winsock2.h>
@@ -16,9 +17,10 @@
 #pragma comment(lib, "xinput.lib")
 #pragma comment(lib, "shell32.lib")
 #pragma comment(lib, "advapi32.lib")
+#pragma comment(lib, "gdi32.lib")
 
 static const double steps[7] = {1/3., .5, 2/3., 5/6., 1., 4/3., 5/3.};   /* game pixels per mouse count */
-static int level = 3;
+static int level = 3, key_speed = VK_F13, key_accel = VK_F14;
 static wchar_t ini[MAX_PATH];
 static volatile LONG stick = 127 | (127 << 8);          /* x | y << 8, 0..255, 127 = centre */
 
@@ -27,8 +29,54 @@ static void save(void) {
     swprintf(t, 8, L"%d", level + 1); WritePrivateProfileStringW(L"mouse", L"speed", t, ini);
     WritePrivateProfileStringW(L"mouse", L"acceleration", mc_accel ? L"1" : L"0", ini);
 }
-static DWORD WINAPI beep(void *p) { DWORD v = (DWORD)(ULONG_PTR)p; Beep(v, 90); return 0; }
-static void beep_async(DWORD hz) { HANDLE h = CreateThread(NULL, 0, beep, (void *)(ULONG_PTR)hz, 0, NULL); if (h) CloseHandle(h); }
+
+/* ---- on-screen message: a small dark box near the top of the picture; never takes focus or clicks ---- */
+static HWND osd; static wchar_t osd_text[80]; static int osd_bars; static DWORD osd_until;   /* bars: -1 none, else 1..7 */
+static RECT osd_pic; static CRITICAL_SECTION osd_cs;
+#define OSD_SHOW (WM_APP + 1)
+static LRESULT CALLBACK osd_proc(HWND h, UINT m, WPARAM w, LPARAM l) {
+    if (m == OSD_SHOW) {
+        RECT r; EnterCriticalSection(&osd_cs); r = osd_pic; LeaveCriticalSection(&osd_cs);
+        int H = (r.bottom - r.top) / 14, W = H * 6; { HDC d = GetDC(h); HFONT f = CreateFontW(-H * 38 / 100, 0, 0, 0, FW_SEMIBOLD, 0, 0, 0, DEFAULT_CHARSET, 0, 0, 0, 0, L"Segoe UI"), of = SelectObject(d, f); SIZE z; GetTextExtentPoint32W(d, osd_text, (int)wcslen(osd_text), &z); SelectObject(d, of); DeleteObject(f); ReleaseDC(h, d); if (z.cx + H > W) W = z.cx + H; }
+        SetWindowPos(h, HWND_TOPMOST, (r.left + r.right - W) / 2, r.top + (r.bottom - r.top) / 12, W, H, SWP_NOACTIVATE | SWP_SHOWWINDOW);
+        SetWindowRgn(h, CreateRoundRectRgn(0, 0, W + 1, H + 1, H / 3, H / 3), FALSE);
+        SetLayeredWindowAttributes(h, 0, 225, LWA_ALPHA); InvalidateRect(h, NULL, FALSE); UpdateWindow(h);
+        osd_until = GetTickCount() + (DWORD)w; SetTimer(h, 1, 30, NULL);
+        return 0;
+    }
+    if (m == WM_TIMER) {
+        int left = (int)(osd_until - GetTickCount());
+        if (left <= -250) { KillTimer(h, 1); ShowWindow(h, SW_HIDE); }
+        else if (left < 0) SetLayeredWindowAttributes(h, 0, (BYTE)(225 * (250 + left) / 250), LWA_ALPHA);
+        return 0;
+    }
+    if (m == WM_PAINT) {
+        PAINTSTRUCT p; RECT c; wchar_t t[80]; int bars; HDC d = BeginPaint(h, &p); GetClientRect(h, &c);
+        EnterCriticalSection(&osd_cs); wcscpy(t, osd_text); bars = osd_bars; LeaveCriticalSection(&osd_cs);
+        HBRUSH bg = CreateSolidBrush(RGB(22, 24, 28)), on = CreateSolidBrush(RGB(120, 220, 150)), off = CreateSolidBrush(RGB(70, 74, 82));
+        FillRect(d, &c, bg);
+        HFONT f = CreateFontW(-c.bottom * (bars > 0 ? 36 : 38) / 100, 0, 0, 0, FW_SEMIBOLD, 0, 0, 0, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, L"Segoe UI"), of = SelectObject(d, f);
+        SetBkMode(d, TRANSPARENT); SetTextColor(d, RGB(245, 245, 240));
+        RECT tr = c; if (bars > 0) tr.bottom = c.bottom * 66 / 100;
+        DrawTextW(d, t, -1, &tr, DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
+        if (bars > 0) for (int i = 0, bw = c.right / 11; i < 7; i++) { RECT b = {bw * 2 + i * bw + 2, c.bottom * 72 / 100, bw * 3 + i * bw - 2, c.bottom * 84 / 100}; FillRect(d, &b, i < bars ? on : off); }
+        SelectObject(d, of); DeleteObject(f); DeleteObject(bg); DeleteObject(on); DeleteObject(off); EndPaint(h, &p);
+        return 0;
+    }
+    return DefWindowProcW(h, m, w, l);
+}
+static DWORD WINAPI osd_thread(void *unused) {
+    WNDCLASSW c = {0}; MSG m; (void)unused;
+    c.lpfnWndProc = osd_proc; c.lpszClassName = L"ZeldaMouseMessage"; RegisterClassW(&c);
+    osd = CreateWindowExW(WS_EX_TOPMOST | WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW, c.lpszClassName, L"", WS_POPUP, 0, 0, 10, 10, NULL, NULL, NULL, NULL);
+    while (GetMessageW(&m, NULL, 0, 0) > 0) DispatchMessageW(&m);
+    return 0;
+}
+static void message(HWND root, const wchar_t *t, int bars, DWORD ms) {
+    RECT r; if (!osd || !mc_picture_rect(root, &r)) return;
+    EnterCriticalSection(&osd_cs); wcsncpy(osd_text, t, 79); osd_bars = bars; osd_pic = r; LeaveCriticalSection(&osd_cs);
+    PostMessageW(osd, OSD_SHOW, ms, 0);
+}
 
 /* ---- local controller (DSU protocol): only its right stick is used ---- */
 static unsigned crc32(const unsigned char *d, int n) {
@@ -107,22 +155,25 @@ static BOOL pad_used(void) {
 }
 
 static void zm_tick(BOOL active, LONG dx, LONG dy, LONG width, HWND root) {
-    static BOOL b5, held, aiming; static DWORD t5; static LARGE_INTEGER q0, qf; static DWORD pad_t; LARGE_INTEGER q;
+    static BOOL b4, b5, aiming; static DWORD typing, told; static LARGE_INTEGER q0, qf; static DWORD pad_t; LARGE_INTEGER q;
     if (!qf.QuadPart) QueryPerformanceFrequency(&qf);
     QueryPerformanceCounter(&q);
     double dt = (double)(q.QuadPart - q0.QuadPart) / qf.QuadPart; q0 = q; if (dt > 0.05) dt = 0.05;
     if (!active) { aiming = FALSE; debt_x = debt_y = 0; InterlockedExchange(&stick, 127 | 127 << 8); return; }
-    BOOL n5 = GetAsyncKeyState(VK_XBUTTON2) < 0;
-    if (n5 && !b5) { t5 = GetTickCount(); held = FALSE; }
-    if (n5 && !held && GetTickCount() - t5 > 600) { held = TRUE; mc_accel = !mc_accel; InterlockedExchange(&mc_reapply, 1); beep_async(mc_accel ? 1600 : 250); save(); }
-    if (!n5 && b5 && !held) { level = (level + 1) % 7; mc_step = steps[level]; InterlockedExchange(&mc_reapply, 1); beep_async(400 + 150 * level); save(); }
-    b5 = n5;
+    BOOL n4 = GetAsyncKeyState(key_accel) < 0, n5 = GetAsyncKeyState(key_speed) < 0; wchar_t t[80];
+    if (n5 && !b5) { level = (level + 1) % 7; mc_step = steps[level]; InterlockedExchange(&mc_reapply, 1); save(); swprintf(t, 80, L"Camera speed %d of 7", level + 1); message(root, t, level + 1, 1300); }
+    if (n4 && !b4) { mc_accel = !mc_accel; InterlockedExchange(&mc_reapply, 1); save(); message(root, mc_accel ? L"Mouse acceleration ON" : L"Mouse acceleration OFF (1:1)", -1, 1300); }
+    b4 = n4; b5 = n5;
     if (GetAsyncKeyState(GetSystemMetrics(SM_SWAPBUTTON) ? VK_LBUTTON : VK_RBUTTON) < 0) { double k = 1280.0 / width; aim(aiming ? dx * k : 0, aiming ? dy * k : 0, dt); aiming = TRUE; }
     else if (aiming) { aiming = FALSE; debt_x = debt_y = 0; InterlockedExchange(&stick, 127 | 127 << 8); }
     DWORD now = GetTickCount(), pid = 0;
     if (now - pad_t > 30) {
         pad_t = now; GetWindowThreadProcessId(root, &pid);
-        if (pid != hidden_pid && pad_used() && !InterlockedExchange(&hiding, 1)) { hidden_pid = pid; HANDLE h = CreateThread(NULL, 0, hide_pointer, NULL, 0, NULL); if (h) CloseHandle(h); }
+        /* WASD arriving as letters: the analog keyboard is still in its typing profile */
+        BOOL letters = GetAsyncKeyState('W') < 0 || GetAsyncKeyState('A') < 0 || GetAsyncKeyState('S') < 0 || GetAsyncKeyState('D') < 0, pad = pad_used();
+        if (!letters || pad) typing = 0; else if (!typing) typing = now;
+        if (typing && now - typing > 400 && (!told || now - told > 8000)) { told = now; message(root, L"Keyboard is in typing mode: switch to the game profile", -1, 3000); }
+        if (pid != hidden_pid && pad && !InterlockedExchange(&hiding, 1)) { hidden_pid = pid; swprintf(t, 80, L"Mouse camera ready  -  speed %d, acceleration %ls", level + 1, mc_accel ? L"on" : L"off"); message(root, t, -1, 2500); HANDLE h = CreateThread(NULL, 0, hide_pointer, NULL, 0, NULL); if (h) CloseHandle(h); }
     }
 }
 
@@ -141,9 +192,11 @@ int WINAPI wWinMain(HINSTANCE hi, HINSTANCE hp, LPWSTR cmd, int show) {
     if (GetLastError() == ERROR_ALREADY_EXISTS) return 0;
     GetModuleFileNameW(NULL, ini, MAX_PATH); wcscpy(wcsrchr(ini, L'\\') + 1, L"ZeldaMouse.ini");
     level = (int)GetPrivateProfileIntW(L"mouse", L"speed", 4, ini) - 1; if (level < 0 || level > 6) level = 3;
+    key_speed = (int)GetPrivateProfileIntW(L"keys", L"speed", VK_F13, ini); key_accel = (int)GetPrivateProfileIntW(L"keys", L"acceleration", VK_F14, ini);
     mc_accel = GetPrivateProfileIntW(L"mouse", L"acceleration", 1, ini) != 0; mc_step = steps[level];
     mc_logfile_open(); mc_dpi_aware(); mc_pointer_recover(); atexit(on_exit_restore);
     timeBeginPeriod(1);
+    InitializeCriticalSection(&osd_cs); CloseHandle(CreateThread(NULL, 0, osd_thread, NULL, 0, NULL));
     CloseHandle(CreateThread(NULL, 0, pad_server, NULL, 0, NULL));
     for (;;) {
         McFind f = {0, NULL}; DWORD pid = 0;

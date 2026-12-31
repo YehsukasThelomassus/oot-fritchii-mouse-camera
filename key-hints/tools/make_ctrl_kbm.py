@@ -39,7 +39,7 @@ def ms(x, y):
 KEY = dict(num1=(70, 61), num4=(182, 61), tab=(41.5, 97), q=(88.5, 97), w=(126, 97), e=(163, 97),
            caps=(48, 133), a=(101, 133), s=(138.5, 133), d=(176, 133), enter=(525.5, 133),
            lshift=(57, 169), space=(269, 208),
-           t=(238, 97), f=(213, 133), g=(251, 133), v=(231.5, 169), x=(156.5, 169), m=(344, 169))
+           t=(238, 97), f=(213, 133), g=(251, 133), v=(231.5, 169), x=(156.5, 169), m=(344, 169), c=(199, 169))
 KEY = {k: (x, y + (10 if k not in ("space", "enter") else 0)) for k, (x, y) in KEY.items()}      # dots below the letters
 WASD_BOX = (86, 82, 191, 148)                       # W/A/S/D cluster (tight: the number row sits just above)
 NUM_BOX = (55, 46, 197, 76)                         # keys 1 2 3 4
@@ -181,7 +181,7 @@ def build_sheets():
     poly(d[0], [(RXs, R["abxy"]), (jx, R["abxy"]), (jx, 1075), (pt["lshift"][0], 1075), pt["lshift"]]); poly(d[0], [(pt["f"][0], 1075), pt["f"]])
     poly(d[0], [(jx, R["abxy"]), (jx, 640), (mp["lmb"][0], 640), mp["lmb"]])
     # sheet 1: - (Open Map) -> Tab
-    tick(d[1], LXs, R["minus"]); poly(d[1], [(LXs, R["minus"]), (pt["m"][0], R["minus"]), pt["m"]])
+    tick(d[1], LXs, R["minus"]); poly(d[1], [(LXs, R["minus"]), (pt["c"][0], R["minus"]), pt["c"]])
     # sheet 2: ZR (Use Item) -> right mouse button
     tick(d[2], RXs, R["zr"]); poly(d[2], [(RXs, R["zr"]), (1360, R["zr"]), (1360, mp["rmb"][1]), mp["rmb"]])
     # sheet 3: D-pad -> 1 2 3 4

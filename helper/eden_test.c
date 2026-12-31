@@ -21,7 +21,10 @@ static LRESULT CALLBACK wp(HWND h, UINT m, WPARAM a, LPARAM l) { return m == WM_
 static void pump(DWORD ms) { MSG m; DWORD t = GetTickCount(); do { while (PeekMessageW(&m, 0, 0, 0, 1)) DispatchMessageW(&m); Sleep(1); } while (GetTickCount() - t < ms); }
 static double go(int n, int step, int back) { double a = tx; for (int i = 0; i < n; i++) { mouse_event(1, back ? -step : step, 0, 0, 0); pump(1); } pump(80); return fabs(tx - a) / (n * (double)step); }
 static void ck(int ok, const char *t) { printf("%s %s\n", ok ? "PASS" : "FAIL", t); bad += !ok; }
-static void x2(int ms) { mouse_event(MOUSEEVENTF_XDOWN, 0, 0, XBUTTON2, 0); pump(ms); mouse_event(MOUSEEVENTF_XUP, 0, 0, XBUTTON2, 0); pump(120); }
+static void k(int vk) { keybd_event((BYTE)vk, 0, 0, 0); pump(60); keybd_event((BYTE)vk, 0, 2, 0); pump(80); }
+static int seen(void) { HWND h = FindWindowW(L"ZeldaMouseMessage", 0); RECT q; return h && IsWindowVisible(h) && GetWindowRect(h, &q) && q.left > r.left && q.right < r.right && q.top > r.top && q.bottom < r.top + 200 && GetForegroundWindow() == w; }
+static void shot(const char *f) { HWND h = FindWindowW(L"ZeldaMouseMessage", 0); RECT q; pump(120); GetWindowRect(h, &q); int W = q.right - q.left, H = q.bottom - q.top; HDC s = GetDC(0), m = CreateCompatibleDC(s); BITMAPINFO b = {{sizeof(BITMAPINFOHEADER), W, H, 1, 32}}; void *p; HBITMAP d = CreateDIBSection(s, &b, 0, &p, 0, 0); SelectObject(m, d); BitBlt(m, 0, 0, W, H, s, q.left, q.top, SRCCOPY); GdiFlush();
+    BITMAPFILEHEADER h2 = {0x4D42, 54 + W * H * 4, 0, 0, 54}; FILE *o = fopen(f, "wb"); fwrite(&h2, 1, 14, o); fwrite(&b.bmiHeader, 1, 40, o); fwrite(p, 4, W * H, o); fclose(o); }
 int main(void) {
     WSADATA d; WNDCLASSW c = {0}; int sp0, sp, m[3]; POINT p; char t[160]; WSAStartup(0x202, &d); SetProcessDPIAware(); timeBeginPeriod(1);
     c.lpfnWndProc = wp; c.lpszClassName = L"QtFake"; c.hbrBackground = GetStockObject(GRAY_BRUSH); RegisterClassW(&c); SystemParametersInfoW(SPI_GETMOUSESPEED, 0, &sp0, 0);
@@ -37,7 +40,8 @@ int main(void) {
     sprintf(t, "no invisible wall: %d samples outside the picture, %.0f px turned in total", escapes, fabs(tx)); ck(escapes <= 3, t);
     maxs = 0; go(60, 6, 0); ck(maxs == 0, "aim stick silent without right click"); mouse_event(8, 0, 0, 0, 0); pump(30); go(60, 6, 0); int a = maxs; pump(200); int rest = sx; mouse_event(16, 0, 0, 0, 0); pump(60);
     sprintf(t, "right click aims: stick peak %d of 127, rests at %d, %d packets", a, rest - 127, packets); ck(a > 30 && rest == 127 && sx == 127, t);
-    x2(80); SystemParametersInfoW(SPI_GETMOUSESPEED, 0, &m[0], 0); sprintf(t, "forward tap raises speed: %d -> %d", sp, m[0]); ck(m[0] > sp, t); for (int i = 0; i < 6; i++) x2(80); SystemParametersInfoW(SPI_GETMOUSESPEED, 0, &m[0], 0); ck(m[0] == sp, "seven taps come back to the start");
-    x2(800); SystemParametersInfoW(SPI_GETMOUSE, 0, m, 0); ck(m[2] == 0, "forward hold turns acceleration off"); double l1 = go(200, 2, 0), l2 = go(100, 30, 0); sprintf(t, "then exactly 1:1: %.3f / %.3f", l1, l2); ck(fabs(l1 - l2) < .03 * l1, t); x2(800); SystemParametersInfoW(SPI_GETMOUSE, 0, m, 0); ck(m[2] == 1, "forward hold turns it back on");
+    k(VK_F13); SystemParametersInfoW(SPI_GETMOUSESPEED, 0, &m[0], 0); sprintf(t, "F13 raises speed: %d -> %d", sp, m[0]); ck(m[0] > sp, t); ck(seen(), "message visible inside the picture, focus stays in the game"); shot("osd1.bmp"); for (int i = 0; i < 6; i++) k(VK_F13); SystemParametersInfoW(SPI_GETMOUSESPEED, 0, &m[0], 0); ck(m[0] == sp, "seven presses come back to the start");
+    k(VK_F14); SystemParametersInfoW(SPI_GETMOUSE, 0, m, 0); ck(m[2] == 0 && seen(), "F14 turns acceleration off, with a message"); shot("osd2.bmp"); double l1 = go(200, 2, 0), l2 = go(100, 30, 0); sprintf(t, "then exactly 1:1: %.3f / %.3f", l1, l2); ck(fabs(l1 - l2) < .03 * l1, t); k(VK_F14); SystemParametersInfoW(SPI_GETMOUSE, 0, m, 0); ck(m[2] == 1, "F14 turns it back on"); pump(1800); ck(!seen(), "message disappears by itself");
+    keybd_event('W', 0, 0, 0); pump(650); keybd_event('W', 0, 2, 0); ck(seen(), "typing-profile warning appears"); shot("osd3.bmp");
     ShowWindow(w, SW_HIDE); DestroyWindow(w); pump(700); SystemParametersInfoW(SPI_GETMOUSE, 0, m, 0); SystemParametersInfoW(SPI_GETMOUSESPEED, 0, &sp, 0); GetCursorPos(&p); ck(m[2] == 0 && sp == sp0, "own Windows mouse settings restored");
     printf(bad ? "%d FAILED\n" : "ALL PASS\n", bad); return bad; }
