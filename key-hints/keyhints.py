@@ -5,7 +5,7 @@ from tkinter import filedialog
 H = os.path.dirname(os.path.abspath(__file__)); W = os.path.join(H, 'work'); A = os.path.join(H, 'out_default'); B = os.path.join(H, 'out_final')
 MOD = 'ButtonPrompts-KeyboardMouse'
 KEYS = dict(button_a='f', button_b='mouse_forward', button_x='space', button_y='mouse_left', button_l='q', button_r='e', button_zl='mouse_back', button_zr='mouse_right',
-            button_r3='mouse_middle', button_plus='tab', button_minus='c', dpad_up='1', dpad_left='2', dpad_right='3', dpad_down='4',
+            button_r3='mouse_middle', button_l3='h', button_plus='tab', button_minus='c', dpad_up='1', dpad_left='2', dpad_right='3', dpad_down='4',
             move_up='w', move_down='s', move_left='a', move_right='d')
 ENV = dict(os.environ, OOT_WORK=W, ZSDIC=os.path.join(W, 'ZsDic.pack.zs'), PYTHONIOENCODING='utf-8'); NW = 0x08000000
 def note(t):

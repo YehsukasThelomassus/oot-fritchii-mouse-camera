@@ -1,5 +1,5 @@
 @echo off
-rem Needs the Visual Studio C++ Build Tools. "build.bat test" also builds and runs the tests (they move your mouse for ~10 s).
+rem Needs the Visual Studio C++ Build Tools. "build.bat test" also builds and runs the tests (they move your mouse for about a minute).
 where cl >nul 2>&1 || call "C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Auxiliary\Build\vcvars64.bat" >nul 2>nul
 cd /d "%~dp0"
 set F=/nologo /O2 /MT /W3 /D_CRT_SECURE_NO_WARNINGS /DUNICODE

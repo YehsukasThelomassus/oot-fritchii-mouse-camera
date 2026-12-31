@@ -80,6 +80,13 @@
 // The mouse is added to both (through their saved copies), then the replaced work is redone.
 oot_hook_rates:
     SAVE_ALL
+    adrp    x8, oot_mcam_state              // frame counter + mark for the mouse helper (see cave.c)
+    ldr     w9, [x8, #:lo12:oot_mcam_state + 12]
+    movz    w10, #0x435A
+    movk    w10, #0x3158, lsl #16           // "ZCX1"
+    add     w9, w9, #1
+    str     w9, [x8, #:lo12:oot_mcam_state + 12]
+    str     w10, [x8, #:lo12:oot_mcam_state + 16]
     add     x0, sp, #(176 + 9*16)    // saved v9 (yaw)
     add     x1, sp, #176             // saved v0 (pitch)
     bl      oot_cam_rates

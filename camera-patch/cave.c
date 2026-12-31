@@ -24,6 +24,8 @@ const volatile struct Settings oot_mcam_settings = {{'O', 'O', 'T', 'M', 'C', 'A
 
 struct State {
     long long last_sampling; int ready;
+    unsigned frames, tag;     /* written by hooks.S: a counter that runs while the player camera does, so the helper can
+                                 tell playing from menus, and the mark by which the helper finds this block */
 };
 extern volatile struct State oot_mcam_state;   /* placed in spare game BSS by the linker script */
 

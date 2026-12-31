@@ -17,6 +17,9 @@ u.hook_add(UC_HOOK_CODE,api,begin=B+0x3C44800,end=B+0x3C44800)
 f=lambda v:struct.unpack('<I',struct.pack('<f',v))[0]; g=lambda i:struct.unpack('<f',struct.pack('<I',i&0xffffffff))[0]
 XR=[UC_ARM64_REG_X0+i for i in range(29)]+[UC_ARM64_REG_X29]
 def frame(yaw,pitch):
+    c0=struct.unpack('<I',u.mem_read(B+0x4E9EFBC,4))[0]; r=frame_(yaw,pitch)
+    assert struct.unpack('<I',u.mem_read(B+0x4E9EFBC,4))[0]==c0+1 and u.mem_read(B+0x4E9EFC0,4)==b'ZCX1'; assert not any(u.mem_read(B+0x4E9EFC4,0x3C)) and not any(u.mem_read(B+0x4E9EF00,0xB0)); return r
+def frame_(yaw,pitch):
     X={r:random.getrandbits(64) for r in XR}; Q={i:random.getrandbits(128) for i in range(32)}; Q[9]=f(yaw);Q[0]=f(pitch)
     for r,v in X.items():u.reg_write(r,v)
     for i,v in Q.items():u.reg_write(UC_ARM64_REG_Q0+i,v)

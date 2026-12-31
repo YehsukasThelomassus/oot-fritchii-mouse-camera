@@ -10,7 +10,7 @@ nm=lambda s:e[S[si][4]+s[0]:].split(b'\0')[0].decode(); sec={}
 for s in S:
     if s[2]&2 and s[5] and nm(s) not in('.ARM.exidx',): print(nm(s),hex(s[3]-B),s[5],'type',s[1]); sec[nm(s)]=(s[3]-B,e[s[4]:s[4]+s[5]])
 assert set(sec)=={'.hook','.cave'}
-assert HK+len(sec['.hook'][1])<=0x3C463A0 and CV+len(sec['.cave'][1])<=0x3C46DC0
+assert HK+len(sec['.hook'][1])<=0x3C463A0 and CV+len(sec['.cave'][1])<=0x3C46DB0
 off=HK-0x625370; bl=struct.pack('<I',0x94000000|((off//4)&0x3FFFFFF))
 out=b'IPS32'
 for o,d in [sec['.hook'],sec['.cave'],(0x625370,bl)]: out+=struct.pack('>IH',o+0x100,len(d))+d
