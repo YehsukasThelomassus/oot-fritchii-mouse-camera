@@ -1,5 +1,7 @@
 # Mouse camera with aiming and acceleration for Ocarina of Time (Switch 2) on Fritchii / Lichii
 
+**[Ember controls guide](https://yehsukasthelomassus.github.io/ember/)** · Use this helper for aiming and sensitivity. For configurable layouts and prompts, see the [Lichii controls fork](https://github.com/YehsukasThelomassus/oot-lichii-keyboard-mouse). Start with one input method. Back up your settings before changing profiles. [Ember](https://github.com/YehsukasThelomassus/Ember-Emu) tracks the Windows emulator separately.
+
 A mouse helper, a camera patch and a key-hint builder that make the game play like a PC game. It builds on the *Native camera* of [exgde/oot-lichii-keyboard-mouse](https://github.com/exgde/oot-lichii-keyboard-mouse) (MIT) and fixes these problems with it:
 
 | Problem | Fix here |
